@@ -46,10 +46,15 @@
         ]
       ];
     };
-    lspconfig = {
+    lsp = {
       after = [ "telescope" ];
       plugins = [ pkgs.vimPlugins.nvim-lspconfig ];
-      lspconfig.servers.nixd.config.cmd = [ "${pkgs.nixd}/bin/nixd" ];
+      lua = [
+        ''
+          vim.lsp.config('nixd', { cmd = { '${pkgs.nixd}/bin/nixd' } })
+          vim.lsp.enable('nixd')
+        ''
+      ];
       vim = [ ./test/init.vim ];
     };
     empty = { };
