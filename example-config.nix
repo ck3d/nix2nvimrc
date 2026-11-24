@@ -49,12 +49,23 @@
     lsp = {
       after = [ "telescope" ];
       plugins = [ pkgs.vimPlugins.nvim-lspconfig ];
-      lua = [
-        ''
-          vim.lsp.config('nixd', { cmd = { '${pkgs.nixd}/bin/nixd' } })
-          vim.lsp.enable('nixd')
-        ''
-      ];
+      lsp = {
+        configs = {
+          "*" = {
+            root_markers = [ ".git" ];
+          };
+          nixd.cmd = [ "${pkgs.nixd}/bin/nixd" ];
+        };
+        enable = [ "nixd" ];
+        keymaps = map (nix2nvimrc.toKeymap { silent = true; }) [
+          [
+            "n"
+            "gd"
+            (nix2nvimrc.luaExpr "vim.lsp.buf.definition")
+            { }
+          ]
+        ];
+      };
       vim = [ ./test/init.vim ];
     };
     empty = { };

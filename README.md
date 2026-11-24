@@ -10,6 +10,7 @@ The module provides options to configure following items:
 | Neovim [option](https://neovim.io/doc/user/options.html) | `opts.<name> = <value>` | `vim.opt['<name>'] = <value>`|
 | Neovim keymap (see also helper function `toKeymap`)| `keymaps[]` | [`vim.keymap.set()`](https://neovim.io/doc/user/lua.html#vim.keymap.set()) |
 | Neovim global variable | `vars.<name> = <value>` | `vim.api.nvim_set_var(<name>, <value>)` |
+| Neovim [LSP](https://neovim.io/doc/user/lsp.html) | `lsp.` | [`vim.lsp.config()`](https://neovim.io/doc/user/lsp.html#vim.lsp.config()), [`vim.lsp.enable()`](https://neovim.io/doc/user/lsp.html#vim.lsp.enable()), [`LspAttach`](https://neovim.io/doc/user/lsp.html#LspAttach) |
 | Lua plugin setup | `setup.` |`require('...').setup()`|
 | Vim expression or file | `vim[]` | `vim.cmd()` |
 | Lua expression or file | `lua[]` | inlined |

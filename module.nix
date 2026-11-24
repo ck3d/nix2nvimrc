@@ -100,8 +100,43 @@ let
         type = types.listOf keymapType;
         default = [ ];
       };
+      lsp = mkOption {
+        type = lspType;
+        default = { };
+        description = "Neovim built-in LSP configuration";
+      };
     }
     // expressions;
+  };
+
+  lspType = types.submodule {
+    options = {
+      configs = mkOption {
+        type = types.attrsOf types.attrs;
+        default = { };
+        description = "LSP server configurations passed to vim.lsp.config (use \"*\" for global defaults)";
+      };
+      enable = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        description = "LSP server names passed to vim.lsp.enable";
+      };
+      keymaps = mkOption {
+        type = types.listOf keymapType;
+        default = [ ];
+        description = "Buffer-local keymaps applied on LspAttach";
+      };
+      opts = mkOption {
+        type = types.attrs;
+        default = { };
+        description = "Buffer-local Vim options applied on LspAttach";
+      };
+      on_attach = mkOption {
+        type = types.nullOr (types.either exprType types.path);
+        default = null;
+        description = "Callback function(client, bufnr) invoked on LspAttach";
+      };
+    };
   };
 in
 {
@@ -142,7 +177,7 @@ in
   config =
     let
       inherit (lib) optional optionals toposort;
-      inherit (nix2nvimrc) toLuaFn toLua;
+      inherit (nix2nvimrc) toLuaFn toLua luaExpr;
 
       configs =
         let
@@ -164,6 +199,41 @@ in
       out =
         let
           vim2str = vim: if builtins.isPath vim then "source ${vim}" else vim;
+
+          lspToLua =
+            lsp:
+            let
+              attachBody =
+                (map (
+                  m:
+                  toLuaFn "vim.keymap.set" [
+                    m.mode
+                    m.lhs
+                    m.rhs
+                    (m.opts // { buffer = luaExpr "ev.buf"; })
+                  ]
+                ) lsp.keymaps)
+                ++ lib.mapAttrsToList (k: v: "vim.bo[ev.buf][${toLua k}] = ${toLua v}") lsp.opts
+                ++ optional (
+                  lsp.on_attach != null
+                ) "local client = vim.lsp.get_client_by_id(ev.data.client_id); if client then (${toLua lsp.on_attach})(client, ev.buf) end";
+            in
+            lib.mapAttrsToList (
+              name: cfg:
+              toLuaFn "vim.lsp.config" [
+                name
+                cfg
+              ]
+            ) lsp.configs
+            ++ optional (attachBody != [ ]) (
+              toLuaFn "vim.api.nvim_create_autocmd" [
+                "LspAttach"
+                {
+                  callback = luaExpr ("function(ev)\n  " + builtins.concatStringsSep "\n  " attachBody + "\nend");
+                }
+              ]
+            )
+            ++ optional (lsp.enable != [ ]) (toLuaFn "vim.lsp.enable" [ lsp.enable ]);
 
           configToLua =
             c:
@@ -190,6 +260,7 @@ in
                 if c.setup.modulePath != null then c.setup.modulePath else c.name
               }'.${c.setup.function}" [ c.setup.args ]
             ))
+            ++ lspToLua c.lsp
             ++ (map (lua: if builtins.isPath lua then builtins.readFile lua else lua) c.lua)
             ++ (map (v: toLuaFn "vim.cmd" [ (vim2str v) ]) c.vim);
 
