@@ -46,10 +46,27 @@
         ]
       ];
     };
-    lspconfig = {
+    lsp = {
       after = [ "telescope" ];
       plugins = [ pkgs.vimPlugins.nvim-lspconfig ];
-      lspconfig.servers.nixd.config.cmd = [ "${pkgs.nixd}/bin/nixd" ];
+      lsp = {
+        configs = {
+          "*" = {
+            root_markers = [ ".git" ];
+          };
+          nixd.cmd = [ "${pkgs.nixd}/bin/nixd" ];
+        };
+        enable = [ "nixd" ];
+        keymaps = map (nix2nvimrc.toKeymap { silent = true; }) [
+          [
+            "n"
+            "gd"
+            (nix2nvimrc.luaExpr "vim.lsp.buf.definition")
+            { }
+          ]
+        ];
+        on_attach = ./test/on_attach.lua;
+      };
       vim = [ ./test/init.vim ];
     };
     empty = { };
