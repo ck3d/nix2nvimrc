@@ -65,6 +65,7 @@
             { }
           ]
         ];
+        on_attach = ./test/on_attach.lua;
       };
       vim = [ ./test/init.vim ];
     };

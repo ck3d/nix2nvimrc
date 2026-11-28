@@ -132,7 +132,7 @@ let
         description = "Buffer-local Vim options applied on LspAttach";
       };
       on_attach = mkOption {
-        type = types.nullOr (types.either exprType types.path);
+        type = types.nullOr (types.either types.path exprType);
         default = null;
         description = "Callback function(client, bufnr) invoked on LspAttach";
       };
