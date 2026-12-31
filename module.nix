@@ -216,7 +216,8 @@ in
               builtins.readFile lua
             else
               # load at runtime, since readFile would cause import from derivation
-              (luaFile lua).expr;
+              # ";" avoids ambiguity with a following line starting with "("
+              (luaFile lua).expr + ";";
 
           lspToLua =
             lsp:

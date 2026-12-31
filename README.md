@@ -18,6 +18,7 @@ The module provides options to configure following items:
 
 Values passed to Lua options are serialized using `nixpkgs.lib.generators.toLua`.
 Use `nix2nvimrc.luaExpr` (or `lib.generators.mkLuaInline`) to embed raw Lua expressions, and `nix2nvimrc.luaFile` to load and evaluate a Lua file via `assert(loadfile(...))()`.
+The argument of `luaExpr` is wrapped in parentheses, so it must be exactly one Lua expression, yields only its first value, and must not end with a `--` comment.
 A plain Nix path is serialized as a string containing its store path; it is not evaluated as Lua file.
 
 ## Example
