@@ -31,7 +31,7 @@ let
     lua = mkOption {
       type = types.listOf (types.either types.str types.path);
       default = [ ];
-      description = "Lua expressions to execute";
+      description = "Lua expressions or files to execute";
     };
     vim = mkOption {
       type = types.listOf (types.either types.str types.path);
@@ -168,12 +168,22 @@ in
 
   config =
     let
-      base = import ./.;
-      inherit (base) luaFile;
       inherit (lib) optional optionals toposort;
       toLua = lib.generators.toLua { multiline = false; };
       toLuaFn = fn: args: "${fn}(${builtins.concatStringsSep "," (map toLua args)})";
       luaExpr = lib.generators.mkLuaInline;
+      luaFile = path: luaExpr "assert(loadfile(${builtins.toJSON "${path}"}))()";
+      toKeymap =
+        def_opts: args:
+        let
+          at = builtins.elemAt args;
+        in
+        {
+          mode = at 0;
+          lhs = at 1;
+          rhs = at 2;
+          opts = def_opts // at 3;
+        };
 
       configs =
         let
@@ -194,7 +204,19 @@ in
 
       out =
         let
-          vim2str = vim: if builtins.isPath vim then "source ${vim}" else vim;
+          # Strings are inline code. Everything else accepted by types.path
+          # (paths, derivations, cleaned sources) is a file.
+          vim2str = vim: if builtins.isString vim then vim else "source ${vim}";
+
+          lua2str =
+            lua:
+            if builtins.isString lua then
+              lua
+            else if builtins.isPath lua then
+              builtins.readFile lua
+            else
+              # load at runtime, since readFile would cause import from derivation
+              (luaFile lua).expr;
 
           lspToLua =
             lsp:
@@ -263,7 +285,7 @@ in
               }'.${c.setup.function}" [ c.setup.args ]
             ))
             ++ lspToLua c.lsp
-            ++ (map (lua: if builtins.isPath lua then builtins.readFile lua else lua) c.lua)
+            ++ (map lua2str c.lua)
             ++ (map (v: toLuaFn "vim.cmd" [ (vim2str v) ]) c.vim);
 
           init_lua = [
@@ -291,8 +313,6 @@ in
       var = builtins.foldl' (a: b: a // b.vars) { } configs;
       config = config.configs;
 
-      _module.args.nix2nvimrc = base // {
-        inherit toLua toLuaFn luaExpr;
-      };
+      _module.args.nix2nvimrc = { inherit luaExpr luaFile toKeymap; };
     };
 }

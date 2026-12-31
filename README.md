@@ -13,11 +13,12 @@ The module provides options to configure following items:
 | Neovim [LSP](https://neovim.io/doc/user/lsp.html) | `lsp.` | [`vim.lsp.config()`](https://neovim.io/doc/user/lsp.html#vim.lsp.config()), [`vim.lsp.enable()`](https://neovim.io/doc/user/lsp.html#vim.lsp.enable()), [`LspAttach`](https://neovim.io/doc/user/lsp.html#LspAttach) |
 | Lua plugin setup | `setup.` |`require('...').setup()`|
 | Vim expression or file | `vim[]` | `vim.cmd()` |
-| Lua expression or file | `lua[]` | inlined |
+| Lua expression or file | `lua[]` | inlined (derivations: `assert(loadfile(...))()`) |
 | Vim plugin as Nix package | `plugins[]` | handled similar to `nixpkgs.vimUtils.packDir` |
 
 Values passed to Lua options are serialized using `nixpkgs.lib.generators.toLua`.
 Use `nix2nvimrc.luaExpr` (or `lib.generators.mkLuaInline`) to embed raw Lua expressions, and `nix2nvimrc.luaFile` to load and evaluate a Lua file via `assert(loadfile(...))()`.
+A plain Nix path is serialized as a string containing its store path; it is not evaluated as Lua file.
 
 ## Example
 
@@ -35,8 +36,8 @@ To see a more sophisticated example, go to repository [ck3d-nvim-configs](https:
 
 1. Output only Lua code for NVim
 2. Keep dependency to `nixpkgs` as small as possible:
-   - `lib.`: `optional`, `optionals`, `evalModules`, `types`, `mkOption`, `mapAttrsToList`, `toposort`, `generators.toLua`, and `generators.mkLuaInline`
-   - `pkgs.`: `linkfarm`
+   - `lib.`: `optional`, `optionals`, `evalModules`, `types`, `mkOption`, `mapAttrsToList`, `filterAttrs`, `getName`, `toposort`, `generators.toLua`, and `generators.mkLuaInline`
+   - `pkgs.`: `linkFarm`
 3. No Nix Flake
 
 ## Alternative Projects

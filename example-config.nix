@@ -13,6 +13,7 @@
       lua = [
         ""
         ./test/init.lua
+        (pkgs.writeText "extra.lua" "vim.g.nix2nvimrc_lua_drv = 1")
       ];
     };
     telescope = {
@@ -70,7 +71,10 @@
         ];
         on_attach = ./test/on_attach.lua;
       };
-      vim = [ ./test/init.vim ];
+      vim = [
+        ./test/init.vim
+        (pkgs.writeText "extra.vim" "let g:nix2nvimrc_vim_drv = 1")
+      ];
     };
     empty = { };
     plugin_only.plugins = [ pkgs.vimPlugins.vim-speeddating ];
