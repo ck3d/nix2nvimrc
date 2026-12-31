@@ -16,6 +16,9 @@ The module provides options to configure following items:
 | Lua expression or file | `lua[]` | inlined |
 | Vim plugin as Nix package | `plugins[]` | handled similar to `nixpkgs.vimUtils.packDir` |
 
+Values passed to Lua options are serialized using `nixpkgs.lib.generators.toLua`.
+Use `nix2nvimrc.luaExpr` (or `lib.generators.mkLuaInline`) to embed raw Lua expressions, and `nix2nvimrc.luaFile` to load and evaluate a Lua file via `assert(loadfile(...))()`.
+
 ## Example
 
 The file `./example-config.nix` contains a minimalistic example configuration.

@@ -18,18 +18,11 @@ let
       }) drvs
     );
 
-  exprType = types.submodule {
-    options = {
-      _type = mkOption { type = types.enum [ "lua-inline" ]; };
-      expr = mkOption { type = types.str; };
-    };
-  };
-
   keymapType = types.submodule {
     options = {
       mode = mkOption { type = types.either types.str (types.listOf types.str); };
       lhs = mkOption { type = types.str; };
-      rhs = mkOption { type = types.either types.str exprType; };
+      rhs = mkOption { type = types.either types.str types.luaInline; };
       opts = mkOption { type = types.attrs; };
     };
   };
@@ -131,7 +124,7 @@ let
         description = "Buffer-local Vim options applied on LspAttach";
       };
       on_attach = mkOption {
-        type = types.nullOr (types.either types.path exprType);
+        type = types.nullOr (types.either types.path types.luaInline);
         default = null;
         description = "Callback function(client, bufnr) invoked on LspAttach";
       };
@@ -175,11 +168,12 @@ in
 
   config =
     let
+      base = import ./.;
+      inherit (base) luaFile;
       inherit (lib) optional optionals toposort;
       toLua = lib.generators.toLua { multiline = false; };
       toLuaFn = fn: args: "${fn}(${builtins.concatStringsSep "," (map toLua args)})";
       luaExpr = lib.generators.mkLuaInline;
-      luaFile = path: luaExpr "assert(loadfile(${builtins.toJSON "${path}"}))()";
 
       configs =
         let
@@ -206,10 +200,10 @@ in
             lsp:
             let
               onAttachExpr =
-                if builtins.isPath lsp.on_attach then
-                  toLua (luaFile lsp.on_attach)
+                if types.luaInline.check lsp.on_attach then
+                  toLua lsp.on_attach
                 else
-                  toLua lsp.on_attach;
+                  toLua (luaFile lsp.on_attach);
 
               attachBody =
                 (map (
@@ -297,8 +291,8 @@ in
       var = builtins.foldl' (a: b: a // b.vars) { } configs;
       config = config.configs;
 
-      _module.args.nix2nvimrc = (import ./.) // {
-        inherit toLua toLuaFn luaExpr luaFile;
+      _module.args.nix2nvimrc = base // {
+        inherit toLua toLuaFn luaExpr;
       };
     };
 }
