@@ -2,7 +2,6 @@
   config,
   lib,
   pkgs,
-  nix2nvimrc,
   ...
 }:
 let
@@ -21,8 +20,8 @@ let
 
   exprType = types.submodule {
     options = {
-      type = mkOption { type = types.enum [ "lua" ]; };
-      expression = mkOption { type = types.str; };
+      _type = mkOption { type = types.enum [ "lua-inline" ]; };
+      expr = mkOption { type = types.str; };
     };
   };
 
@@ -177,7 +176,9 @@ in
   config =
     let
       inherit (lib) optional optionals toposort;
-      inherit (nix2nvimrc) toLuaFn toLua luaExpr;
+      toLua = lib.generators.toLua { multiline = false; };
+      toLuaFn = fn: args: "${fn}(${builtins.concatStringsSep "," (map toLua args)})";
+      luaExpr = lib.generators.mkLuaInline;
 
       configs =
         let
@@ -203,6 +204,12 @@ in
           lspToLua =
             lsp:
             let
+              onAttachExpr =
+                if builtins.isPath lsp.on_attach then
+                  "(assert(loadfile(${toLua lsp.on_attach}))())"
+                else
+                  toLua lsp.on_attach;
+
               attachBody =
                 (map (
                   m:
@@ -216,7 +223,7 @@ in
                 ++ lib.mapAttrsToList (k: v: "vim.bo[ev.buf][${toLua k}] = ${toLua v}") lsp.opts
                 ++ optional (
                   lsp.on_attach != null
-                ) "local client = vim.lsp.get_client_by_id(ev.data.client_id); if client then (${toLua lsp.on_attach})(client, ev.buf) end";
+                ) "local client = vim.lsp.get_client_by_id(ev.data.client_id); if client then ${onAttachExpr}(client, ev.buf) end";
             in
             lib.mapAttrsToList (
               name: cfg:
@@ -289,6 +296,8 @@ in
       var = builtins.foldl' (a: b: a // b.vars) { } configs;
       config = config.configs;
 
-      _module.args.nix2nvimrc = import ./.;
+      _module.args.nix2nvimrc = (import ./.) // {
+        inherit toLua toLuaFn luaExpr;
+      };
     };
 }
