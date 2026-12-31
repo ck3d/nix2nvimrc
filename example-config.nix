@@ -54,7 +54,10 @@
           "*" = {
             root_markers = [ ".git" ];
           };
-          nixd.cmd = [ "${pkgs.nixd}/bin/nixd" ];
+          nixd = {
+            cmd = [ "${pkgs.nixd}/bin/nixd" ];
+            settings.nixd = nix2nvimrc.luaFile ./test/nixd.lua;
+          };
         };
         enable = [ "nixd" ];
         keymaps = map (nix2nvimrc.toKeymap { silent = true; }) [

@@ -179,6 +179,7 @@ in
       toLua = lib.generators.toLua { multiline = false; };
       toLuaFn = fn: args: "${fn}(${builtins.concatStringsSep "," (map toLua args)})";
       luaExpr = lib.generators.mkLuaInline;
+      luaFile = path: luaExpr "assert(loadfile(${builtins.toJSON "${path}"}))()";
 
       configs =
         let
@@ -206,7 +207,7 @@ in
             let
               onAttachExpr =
                 if builtins.isPath lsp.on_attach then
-                  "(assert(loadfile(${toLua lsp.on_attach}))())"
+                  toLua (luaFile lsp.on_attach)
                 else
                   toLua lsp.on_attach;
 
@@ -297,7 +298,7 @@ in
       config = config.configs;
 
       _module.args.nix2nvimrc = (import ./.) // {
-        inherit toLua toLuaFn luaExpr;
+        inherit toLua toLuaFn luaExpr luaFile;
       };
     };
 }
