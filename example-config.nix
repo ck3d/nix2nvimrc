@@ -8,10 +8,11 @@
   configs = {
     treesitter = {
       plugins = [ pkgs.vimPlugins.nvim-treesitter ];
-      setup.modulePath = "nvim-treesitter.configs";
-      setup.args.highlight.enable = true;
+      setup.modulePath = "nvim-treesitter";
       lua = [
         ""
+        # pcall: not every filetype has a parser
+        "vim.api.nvim_create_autocmd('FileType', { callback = function(ev) pcall(vim.treesitter.start, ev.buf) end })"
         ./test/init.lua
         (pkgs.writeText "extra.lua" "vim.g.nix2nvimrc_lua_drv = 1")
       ];
