@@ -8,11 +8,13 @@
   configs = {
     treesitter = {
       plugins = [ pkgs.vimPlugins.nvim-treesitter ];
-      setup.modulePath = "nvim-treesitter.configs";
-      setup.args.highlight.enable = true;
+      setup.modulePath = "nvim-treesitter";
       lua = [
         ""
+        # pcall: not every filetype has a parser
+        "vim.api.nvim_create_autocmd('FileType', { callback = function(ev) pcall(vim.treesitter.start, ev.buf) end })"
         ./test/init.lua
+        (pkgs.writeText "extra.lua" "vim.g.nix2nvimrc_lua_drv = 1")
       ];
     };
     telescope = {
@@ -54,7 +56,10 @@
           "*" = {
             root_markers = [ ".git" ];
           };
-          nixd.cmd = [ "${pkgs.nixd}/bin/nixd" ];
+          nixd = {
+            cmd = [ "${pkgs.nixd}/bin/nixd" ];
+            settings.nixd = ./test/nixd.lua;
+          };
         };
         enable = [ "nixd" ];
         keymaps = map (nix2nvimrc.toKeymap { silent = true; }) [
@@ -67,7 +72,10 @@
         ];
         on_attach = ./test/on_attach.lua;
       };
-      vim = [ ./test/init.vim ];
+      vim = [
+        ./test/init.vim
+        (pkgs.writeText "extra.vim" "let g:nix2nvimrc_vim_drv = 1")
+      ];
     };
     empty = { };
     plugin_only.plugins = [ pkgs.vimPlugins.vim-speeddating ];

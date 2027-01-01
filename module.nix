@@ -2,7 +2,6 @@
   config,
   lib,
   pkgs,
-  nix2nvimrc,
   ...
 }:
 let
@@ -19,18 +18,11 @@ let
       }) drvs
     );
 
-  exprType = types.submodule {
-    options = {
-      type = mkOption { type = types.enum [ "lua" ]; };
-      expression = mkOption { type = types.str; };
-    };
-  };
-
   keymapType = types.submodule {
     options = {
       mode = mkOption { type = types.either types.str (types.listOf types.str); };
       lhs = mkOption { type = types.str; };
-      rhs = mkOption { type = types.either types.str exprType; };
+      rhs = mkOption { type = types.either types.str types.luaInline; };
       opts = mkOption { type = types.attrs; };
     };
   };
@@ -39,7 +31,7 @@ let
     lua = mkOption {
       type = types.listOf (types.either types.str types.path);
       default = [ ];
-      description = "Lua expressions to execute";
+      description = "Lua expressions or files to execute";
     };
     vim = mkOption {
       type = types.listOf (types.either types.str types.path);
@@ -132,7 +124,7 @@ let
         description = "Buffer-local Vim options applied on LspAttach";
       };
       on_attach = mkOption {
-        type = types.nullOr (types.either types.path exprType);
+        type = types.nullOr (types.either types.path types.luaInline);
         default = null;
         description = "Callback function(client, bufnr) invoked on LspAttach";
       };
@@ -177,7 +169,33 @@ in
   config =
     let
       inherit (lib) optional optionals toposort;
-      inherit (nix2nvimrc) toLuaFn toLua luaExpr;
+      # lib.generators.toLua serializes Nix paths as strings, but they have to be
+      # loaded as Lua files at runtime.
+      pathsToLuaFile =
+        val:
+        if builtins.isPath val then
+          luaFile val
+        else if builtins.isList val then
+          map pathsToLuaFile val
+        else if builtins.isAttrs val && val.type or null != "derivation" && !types.luaInline.check val then
+          builtins.mapAttrs (_: pathsToLuaFile) val
+        else
+          val;
+      toLua = val: lib.generators.toLua { multiline = false; } (pathsToLuaFile val);
+      toLuaFn = fn: args: "${fn}(${builtins.concatStringsSep "," (map toLua args)})";
+      luaExpr = lib.generators.mkLuaInline;
+      luaFile = path: luaExpr "assert(loadfile(${builtins.toJSON "${path}"}))()";
+      toKeymap =
+        def_opts: args:
+        let
+          at = builtins.elemAt args;
+        in
+        {
+          mode = at 0;
+          lhs = at 1;
+          rhs = at 2;
+          opts = def_opts // at 3;
+        };
 
       configs =
         let
@@ -198,11 +216,22 @@ in
 
       out =
         let
-          vim2str = vim: if builtins.isPath vim then "source ${vim}" else vim;
+          # Strings are inline code. Everything else accepted by types.path
+          # (paths, derivations, cleaned sources) is a file.
+          vim2str = vim: if builtins.isString vim then vim else "source ${vim}";
+
+          # ";" avoids ambiguity with a following line starting with "("
+          lua2str = lua: if builtins.isString lua then lua else (luaFile lua).expr + ";";
 
           lspToLua =
             lsp:
             let
+              onAttachExpr =
+                if types.luaInline.check lsp.on_attach then
+                  toLua lsp.on_attach
+                else
+                  toLua (luaFile lsp.on_attach);
+
               attachBody =
                 (map (
                   m:
@@ -216,7 +245,7 @@ in
                 ++ lib.mapAttrsToList (k: v: "vim.bo[ev.buf][${toLua k}] = ${toLua v}") lsp.opts
                 ++ optional (
                   lsp.on_attach != null
-                ) "local client = vim.lsp.get_client_by_id(ev.data.client_id); if client then (${toLua lsp.on_attach})(client, ev.buf) end";
+                ) "local client = vim.lsp.get_client_by_id(ev.data.client_id); if client then ${onAttachExpr}(client, ev.buf) end";
             in
             lib.mapAttrsToList (
               name: cfg:
@@ -261,7 +290,7 @@ in
               }'.${c.setup.function}" [ c.setup.args ]
             ))
             ++ lspToLua c.lsp
-            ++ (map (lua: if builtins.isPath lua then builtins.readFile lua else lua) c.lua)
+            ++ (map lua2str c.lua)
             ++ (map (v: toLuaFn "vim.cmd" [ (vim2str v) ]) c.vim);
 
           init_lua = [
@@ -289,6 +318,6 @@ in
       var = builtins.foldl' (a: b: a // b.vars) { } configs;
       config = config.configs;
 
-      _module.args.nix2nvimrc = import ./.;
+      _module.args.nix2nvimrc = { inherit luaExpr luaFile toKeymap; };
     };
 }
