@@ -57,7 +57,7 @@
           };
           nixd = {
             cmd = [ "${pkgs.nixd}/bin/nixd" ];
-            settings.nixd = nix2nvimrc.luaFile ./test/nixd.lua;
+            settings.nixd = ./test/nixd.lua;
           };
         };
         enable = [ "nixd" ];

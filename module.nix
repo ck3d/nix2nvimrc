@@ -169,7 +169,19 @@ in
   config =
     let
       inherit (lib) optional optionals toposort;
-      toLua = lib.generators.toLua { multiline = false; };
+      # lib.generators.toLua serializes Nix paths as strings, but they have to be
+      # loaded as Lua files at runtime.
+      pathsToLuaFile =
+        val:
+        if builtins.isPath val then
+          luaFile val
+        else if builtins.isList val then
+          map pathsToLuaFile val
+        else if builtins.isAttrs val && val.type or null != "derivation" && !types.luaInline.check val then
+          builtins.mapAttrs (_: pathsToLuaFile) val
+        else
+          val;
+      toLua = val: lib.generators.toLua { multiline = false; } (pathsToLuaFile val);
       toLuaFn = fn: args: "${fn}(${builtins.concatStringsSep "," (map toLua args)})";
       luaExpr = lib.generators.mkLuaInline;
       luaFile = path: luaExpr "assert(loadfile(${builtins.toJSON "${path}"}))()";
@@ -208,16 +220,8 @@ in
           # (paths, derivations, cleaned sources) is a file.
           vim2str = vim: if builtins.isString vim then vim else "source ${vim}";
 
-          lua2str =
-            lua:
-            if builtins.isString lua then
-              lua
-            else if builtins.isPath lua then
-              builtins.readFile lua
-            else
-              # load at runtime, since readFile would cause import from derivation
-              # ";" avoids ambiguity with a following line starting with "("
-              (luaFile lua).expr + ";";
+          # ";" avoids ambiguity with a following line starting with "("
+          lua2str = lua: if builtins.isString lua then lua else (luaFile lua).expr + ";";
 
           lspToLua =
             lsp:
